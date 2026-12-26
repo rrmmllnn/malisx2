@@ -1,5 +1,12 @@
 name: Build Mali Vulkan Driver (Android aarch64)
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ main, master ]
@@ -77,19 +84,17 @@ jobs:
             --cross-file /tmp/ndk-override.ini \
             --cross-file cross/android-aarch64.ini \
             --buildtype=release \
-            -Dstrip=true
+            -Db_ndebug=true \
+            -Dstrip=true \
+            -Dmeasurement=false \
+            -Dc_args="-O3 -DNDEBUG -march=armv8.2-a+fp16+dotprod+crc -fno-semantic-interposition" \
+            -Dcpp_args="-O3 -DNDEBUG -march=armv8.2-a+fp16+dotprod+crc -fno-semantic-interposition"
 
           ninja -C build-android
 
-      - name: Locate built driver library
+      - name: Package stripped driver artifact
         run: |
           mkdir -p artifacts
-          find . -maxdepth 4 -name "*.so*" -not -path "./.git/*"
-
-
-      - name: Upload libvulkan_mali.so artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: libvulkan_mali-android-aarch64
-          path: artifacts/libvulkan_mali.so
-          if-no-files-found: error
+          SO=$(find build-android -name "libvulkan_malisx2.so" -print -quit)
+          test -n "$SO"
+          cp "$SO" artifacts/libvulkan_malisx2.so
